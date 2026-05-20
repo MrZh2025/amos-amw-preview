@@ -1,0 +1,118 @@
+/* Webview chrome for the AMOS path-diagram preview.
+ *
+ * Uses VS Code theme colour variables so the toolbar blends with the active
+ * theme. The diagram itself is always on a white "page" so it matches the
+ * black-on-white look of AMOS Graphics.
+ */
+
+:root {
+    color-scheme: light dark;
+}
+
+html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    font-family: var(--vscode-font-family, "Segoe UI", sans-serif);
+    font-size: var(--vscode-font-size, 13px);
+    color: var(--vscode-foreground, #ccc);
+    background: var(--vscode-editor-background, #1e1e1e);
+}
+
+body {
+    display: flex;
+    flex-direction: column;
+}
+
+.toolbar {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    background: var(--vscode-editorWidget-background, #252526);
+    border-bottom: 2px solid var(--vscode-focusBorder, #007fd4);
+    user-select: none;
+}
+
+.toolbar button {
+    min-width: 28px;
+    height: 26px;
+    padding: 0 10px;
+    border: 1px solid var(--vscode-button-border, rgba(127,127,127,0.3));
+    border-radius: 6px;
+    background: var(--vscode-button-secondaryBackground, #3a3d41);
+    color: var(--vscode-button-secondaryForeground, #fff);
+    font-size: 12px;
+    letter-spacing: 0.3px;
+    cursor: pointer;
+    transition: background 0.12s, box-shadow 0.12s;
+}
+
+.toolbar button:hover {
+    background: var(--vscode-button-secondaryHoverBackground, #45494e);
+    box-shadow: 0 0 0 1.5px var(--vscode-focusBorder, #007fd4);
+}
+
+.toolbar button:active {
+    transform: translateY(1px);
+    opacity: 0.85;
+}
+
+.toolbar .zoom-level {
+    min-width: 52px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    font-size: 12px;
+    letter-spacing: 0.2px;
+    background: rgba(127,127,127,0.12);
+    border-radius: 4px;
+    padding: 2px 6px;
+    opacity: 0.9;
+}
+
+.toolbar .status {
+    margin-left: auto;
+    color: var(--vscode-descriptionForeground, rgba(204,204,204,0.7));
+    font-size: 11px;
+    letter-spacing: 0.1px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.viewport {
+    flex: 1 1 auto;
+    position: relative;
+    overflow: hidden;
+    /* Subtle dot-grid pattern — less visually noisy than line-grid */
+    background-color: var(--vscode-editor-background, #1e1e1e);
+    background-image: radial-gradient(circle, rgba(127,127,127,0.28) 1px, transparent 1px);
+    background-size: 20px 20px;
+    cursor: grab;
+    outline: none;
+}
+
+.viewport.panning {
+    cursor: grabbing;
+}
+
+.stage {
+    position: absolute;
+    left: 0;
+    top: 0;
+    transform-origin: 0 0;
+    will-change: transform;
+}
+
+/* The SVG itself: multi-layer shadow for realistic depth. */
+.stage > svg {
+    display: block;
+    border-radius: 2px;
+    box-shadow:
+        0 2px 4px  rgba(0,0,0,0.12),
+        0 8px 24px rgba(0,0,0,0.22),
+        0 20px 48px rgba(0,0,0,0.12);
+}

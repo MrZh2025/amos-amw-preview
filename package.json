@@ -1,0 +1,127 @@
+{
+  "name": "amos-amw-preview",
+  "displayName": "天涯工具箱-Amos预览与构建",
+  "description": "Preview IBM SPSS AMOS .amw structural equation model files as inline diagrams (rectangles for observed variables, ellipses for latent variables / error terms, arrows for paths and covariances).",
+  "version": "0.1.0",
+  "publisher": "local",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.84.0"
+  },
+  "categories": [
+    "Visualization",
+    "Other"
+  ],
+  "keywords": [
+    "amos",
+    "amw",
+    "sem",
+    "structural equation modeling",
+    "spss",
+    "path diagram"
+  ],
+  "main": "./out/extension.js",
+  "activationEvents": [
+    "onLanguage:plaintext",
+    "onLanguage:markdown",
+    "onCommand:amwPreview.generateFromText",
+    "onCommand:amwPreview.openToSide",
+    "onCommand:amwPreview.showParsedJson"
+  ],
+  "contributes": {
+    "customEditors": [
+      {
+        "viewType": "amwPreview.editor",
+        "displayName": "天涯工具箱-Amos预览与构建",
+        "selector": [
+          { "filenamePattern": "*.amw" }
+        ],
+        "priority": "default"
+      }
+    ],
+    "commands": [
+      {
+        "command": "amwPreview.openToSide",
+        "title": "AMOS: Open Preview to the Side",
+        "category": "AMOS",
+        "icon": "$(open-preview)"
+      },
+      {
+        "command": "amwPreview.showParsedJson",
+        "title": "AMOS: Show Parsed Model (JSON)",
+        "category": "AMOS"
+      },
+      {
+        "command": "amwPreview.generateFromText",
+        "title": "AMOS: 从文本生成路径图 (Generate from Text)",
+        "category": "AMOS",
+        "icon": "$(graph)"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "amwPreview.openToSide",
+          "when": "resourceExtname =~ /\\.amw$/i",
+          "group": "navigation"
+        },
+        {
+          "command": "amwPreview.generateFromText",
+          "when": "resourceExtname =~ /\\.(txt|md)$/i",
+          "group": "navigation"
+        }
+      ],
+      "editor/title/context": [
+        {
+          "command": "amwPreview.generateFromText",
+          "when": "resourceExtname =~ /\\.(txt|md)$/i",
+          "group": "navigation"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "amwPreview.generateFromText",
+          "when": "resourceExtname =~ /\\.(txt|md)$/i",
+          "group": "navigation@1"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "amwPreview.openToSide",
+          "when": "resourceExtname =~ /\\.amw$/i",
+          "group": "navigation"
+        },
+        {
+          "command": "amwPreview.generateFromText",
+          "when": "resourceExtname =~ /\\.(txt|md)$/i",
+          "group": "navigation"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "amwPreview.openToSide",
+          "when": "resourceExtname =~ /\\.amw$/i"
+        },
+        {
+          "command": "amwPreview.showParsedJson",
+          "when": "resourceExtname =~ /\\.amw$/i"
+        },
+        {
+          "command": "amwPreview.generateFromText"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "build": "node esbuild.js",
+    "watch": "node esbuild.js --watch",
+    "package": "node esbuild.js --production && vsce package --no-yarn --skip-license"
+  },
+  "devDependencies": {
+    "@types/node": "^20.10.0",
+    "@types/vscode": "^1.84.0",
+    "@vscode/vsce": "^2.24.0",
+    "esbuild": "^0.20.0",
+    "typescript": "^5.3.0"
+  }
+}
