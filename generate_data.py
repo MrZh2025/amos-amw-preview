@@ -1,94 +1,151 @@
 """
 AMOS SEM 模拟数据生成脚本
-模型：自我效能 (x1,x2,x3) --> 学业成绩 (y1,y2,y3)
-样本量：312，量表：李克特 1-5 分
+模型：政策、媒介、应急 -> 心理、储备 -> 应急能力
+样本量：632，量表：李克特 1-5 分
 """
+
+import os
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pyreadstat
-import os
 
-# ─── 随机种子（保证可复现） ───────────────────────────────────────────
-np.random.seed(42)
-N = 312
 
-# ─── 1. 生成潜变量 ────────────────────────────────────────────────────
-# 自我效能 (xi)：标准正态
-xi = np.random.randn(N)
+SEED = 20260530
+SAMPLE_SIZE = 632
 
-# 结构路径系数 beta = 0.45
-beta = 0.45
-zeta = np.random.randn(N) * np.sqrt(1 - beta**2)   # 残差，保持方差=1
-eta = beta * xi + zeta                               # 学业成绩潜变量
-
-# ─── 2. 生成可观测指标 ────────────────────────────────────────────────
-# 因子载荷（自我效能）
-lx = [0.75, 0.70, 0.68]
-# 因子载荷（学业成绩）
-ly = [0.72, 0.76, 0.65]
-
-def make_items(latent, loadings, mean_offsets, n):
-    """由潜变量 + 扰动生成李克特题目"""
-    items = []
-    for lam, offset in zip(loadings, mean_offsets):
-        var_error = 1 - lam**2          # 保证指标方差≈1（标准化）
-        error = np.random.randn(n) * np.sqrt(var_error)
-        raw = lam * latent + error
-        # 线性变换到均值~3.3，标准差~0.9，再截断到[1,5]
-        scaled = raw * 0.9 + (3.3 + offset)
-        item = np.clip(np.round(scaled).astype(int), 1, 5)
-        items.append(item)
-    return items
-
-# 自变量题目（自我效能）
-x_offsets = [0.1, -0.1, 0.0]
-x1, x2, x3 = make_items(xi, lx, x_offsets, N)
-
-# 因变量题目（学业成绩）
-y_offsets = [0.0, 0.1, -0.1]
-y1, y2, y3 = make_items(eta, ly, y_offsets, N)
-
-# ─── 3. 组建 DataFrame ────────────────────────────────────────────────
-df = pd.DataFrame({
-    'x1': x1, 'x2': x2, 'x3': x3,
-    'y1': y1, 'y2': y2, 'y3': y3,
-})
-
-# ─── 4. 打印基本统计（验证用） ────────────────────────────────────────
-print("=" * 50)
-print(f"样本量: {len(df)}")
-print("\n各题描述统计：")
-print(df.describe().round(3))
-print("\n相关矩阵：")
-print(df.corr().round(3))
-
-# ─── 5. 保存为 SPSS .sav ──────────────────────────────────────────────
-out_dir = r"F:\2026年\梦见2026年\amos-amw-preview\测试模型数据"
-os.makedirs(out_dir, exist_ok=True)
-out_path = os.path.join(out_dir, "模拟数据_312.sav")
-
-# 变量标签
-var_labels = {
-    'x1': '自我效能_题1',
-    'x2': '自我效能_题2',
-    'x3': '自我效能_题3',
-    'y1': '学业成绩_题1',
-    'y2': '学业成绩_题2',
-    'y3': '学业成绩_题3',
+VALUE_LABELS = {
+    1: "完全不符合",
+    2: "不太符合",
+    3: "一般",
+    4: "比较符合",
+    5: "完全符合",
 }
 
-# 值标签（1-5分含义）
-val_labels = {col: {1:'完全不符合', 2:'不太符合', 3:'一般', 4:'比较符合', 5:'完全符合'}
-              for col in df.columns}
+LATENT_SPECS = {
+    "ZF": ("政策", 5),
+    "MX": ("媒介", 4),
+    "PX": ("应急", 5),
+    "XL": ("心理", 4),
+    "CB": ("储备", 4),
+    "YJ": ("应急能力", 5),
+}
 
-pyreadstat.write_sav(
-    df,
-    out_path,
-    column_labels=var_labels,
-    variable_value_labels=val_labels,
-)
+LOADINGS = {
+    "ZF": [0.78, 0.75, 0.72, 0.70, 0.74],
+    "MX": [0.76, 0.72, 0.70, 0.73],
+    "PX": [0.79, 0.76, 0.74, 0.71, 0.73],
+    "XL": [0.77, 0.74, 0.71, 0.75],
+    "CB": [0.76, 0.73, 0.72, 0.74],
+    "YJ": [0.80, 0.77, 0.75, 0.73, 0.76],
+}
 
-print(f"\n文件已保存：{out_path}")
-print(f"文件大小：{os.path.getsize(out_path):,} 字节")
-print("=" * 50)
+MEAN_OFFSETS = {
+    "ZF": [0.08, -0.04, 0.00, 0.05, -0.02],
+    "MX": [0.02, -0.06, 0.05, 0.00],
+    "PX": [0.04, 0.00, -0.05, 0.06, -0.02],
+    "XL": [0.03, -0.03, 0.05, 0.00],
+    "CB": [0.04, -0.02, 0.00, 0.05],
+    "YJ": [0.06, 0.00, -0.03, 0.04, -0.02],
+}
+
+
+def standardize(values: np.ndarray) -> np.ndarray:
+    return (values - values.mean()) / values.std(ddof=0)
+
+
+def make_disturbance(rng: np.random.Generator, explained: np.ndarray, residual_sd: float) -> np.ndarray:
+    noise = rng.normal(size=SAMPLE_SIZE)
+    noise = noise - explained * np.corrcoef(explained, noise)[0, 1]
+    return standardize(noise) * residual_sd
+
+
+def make_items(
+    rng: np.random.Generator,
+    latent: np.ndarray,
+    loadings: list[float],
+    mean_offsets: list[float],
+) -> dict[str, np.ndarray]:
+    items: dict[str, np.ndarray] = {}
+    for index, (loading, offset) in enumerate(zip(loadings, mean_offsets), start=1):
+        error = rng.normal(size=SAMPLE_SIZE) * np.sqrt(1 - loading**2)
+        raw = loading * latent + error
+        scaled = raw * 0.9 + 3.3 + offset
+        items[str(index)] = np.clip(np.rint(scaled).astype(int), 1, 5)
+    return items
+
+
+def build_dataframe() -> pd.DataFrame:
+    rng = np.random.default_rng(SEED)
+
+    zf = standardize(rng.normal(size=SAMPLE_SIZE))
+    mx = standardize(0.28 * zf + rng.normal(size=SAMPLE_SIZE) * np.sqrt(1 - 0.28**2))
+    px = standardize(0.24 * zf + 0.30 * mx + rng.normal(size=SAMPLE_SIZE) * 0.92)
+
+    xl_explained = standardize(0.36 * zf + 0.30 * mx + 0.34 * px)
+    cb_explained = standardize(0.32 * zf + 0.27 * mx + 0.38 * px)
+    xl = standardize(0.62 * xl_explained + make_disturbance(rng, xl_explained, np.sqrt(1 - 0.62**2)))
+    cb = standardize(0.60 * cb_explained + make_disturbance(rng, cb_explained, np.sqrt(1 - 0.60**2)))
+
+    yj_explained = standardize(0.48 * xl + 0.44 * cb)
+    yj = standardize(0.68 * yj_explained + make_disturbance(rng, yj_explained, np.sqrt(1 - 0.68**2)))
+
+    latent_values = {
+        "ZF": zf,
+        "MX": mx,
+        "PX": px,
+        "XL": xl,
+        "CB": cb,
+        "YJ": yj,
+    }
+
+    data: dict[str, np.ndarray] = {}
+    for prefix, latent in latent_values.items():
+        items = make_items(rng, latent, LOADINGS[prefix], MEAN_OFFSETS[prefix])
+        for index, values in items.items():
+            data[f"{prefix}{index}"] = values
+
+    return pd.DataFrame(data)
+
+
+def make_variable_labels(df: pd.DataFrame) -> dict[str, str]:
+    labels: dict[str, str] = {}
+    for prefix, (name, count) in LATENT_SPECS.items():
+        for index in range(1, count + 1):
+            labels[f"{prefix}{index}"] = f"{name}_题{index}"
+    return {column: labels[column] for column in df.columns}
+
+
+def main() -> None:
+    df = build_dataframe()
+
+    print("=" * 70)
+    print(f"样本量: {len(df)}")
+    print("\n各题描述统计：")
+    print(df.describe().round(3))
+    print("\n潜变量均分相关矩阵：")
+    scale_scores = pd.DataFrame({
+        prefix: df[[f"{prefix}{i}" for i in range(1, count + 1)]].mean(axis=1)
+        for prefix, (_, count) in LATENT_SPECS.items()
+    })
+    print(scale_scores.corr().round(3))
+
+    out_dir = Path(__file__).resolve().parent / "测试模型数据"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out_path = out_dir / "模拟数据_632.sav"
+
+    pyreadstat.write_sav(
+        df,
+        str(out_path),
+        column_labels=make_variable_labels(df),
+        variable_value_labels={column: VALUE_LABELS for column in df.columns},
+    )
+
+    print(f"\n文件已保存：{out_path}")
+    print(f"文件大小：{os.path.getsize(out_path):,} 字节")
+    print("=" * 70)
+
+
+if __name__ == "__main__":
+    main()
